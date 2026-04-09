@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.35.0
+python-multipart>=0.0.9
+httpx>=0.28.0
+motor>=3.6.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+python-socketio>=5.11.0
+opencv-python>=4.10.0.84
+numpy>=2.1.0
+PyJWT>=2.10.1

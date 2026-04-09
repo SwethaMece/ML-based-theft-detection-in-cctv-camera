@@ -1,0 +1,13 @@
+README.md
+pyproject.toml
+app/__init__.py
+app/main.py
+app/core/__init__.py
+app/core/config.py
+app/models/__init__.py
+app/models/model.py
+theft_detection_ml_service.egg-info/PKG-INFO
+theft_detection_ml_service.egg-info/SOURCES.txt
+theft_detection_ml_service.egg-info/dependency_links.txt
+theft_detection_ml_service.egg-info/requires.txt
+theft_detection_ml_service.egg-info/top_level.txt
