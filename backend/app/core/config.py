@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     mongodb_db: str = "theft_detection"
     ml_service_url: str = "http://localhost:8001"
     alert_confidence_threshold: float = 0.85
+    alert_cooldown_seconds: int = 12
+    prolonged_suspicion_minutes: int = 10
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    twilio_call_url: str = ""
+    public_base_url: str = ""
+    telegram_bot_token: str = ""
     cors_origins: str = "http://localhost:5173"
     jwt_secret_key: str = "change-this-in-production"
     jwt_algorithm: str = "HS256"

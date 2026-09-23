@@ -38,6 +38,7 @@ export default function App() {
   const [registerPassword, setRegisterPassword] = useState("");
   const [registerLocation, setRegisterLocation] = useState("");
   const [registerCameraType, setRegisterCameraType] = useState("");
+  const [registerPhoneNumber, setRegisterPhoneNumber] = useState("");
   const [registerCameraCount, setRegisterCameraCount] = useState(4);
   const [registerCameraNames, setRegisterCameraNames] = useState<string[]>(DEFAULT_CAMERA_NAMES);
   const [availableDevices, setAvailableDevices] = useState<MediaDeviceInfo[]>([]);
@@ -45,6 +46,9 @@ export default function App() {
   const [logs, setLogs] = useState<DetectionLog[]>([]);
   const [alerts, setAlerts] = useState<AlertEvent[]>([]);
   const [sensitivity, setSensitivity] = useState<SensitivityLevel>("medium");
+  const [notification, setNotification] = useState<{ ready: boolean; call_ready?: boolean; reason: string; missing?: string[] } | null>(null);
+  const [notificationResult, setNotificationResult] = useState("");
+  const [telegramDraft, setTelegramDraft] = useState("");
   const [booting, setBooting] = useState(true);
 
   const current = useMemo(() => logs[0] || null, [logs]);
@@ -110,6 +114,7 @@ export default function App() {
         install_location: registerLocation,
         camera_type: registerCameraType,
         cameras,
+        phone_number: registerPhoneNumber,
       });
       completeAuth(res.data);
       setRegisterPassword("");
@@ -160,6 +165,8 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
 
+    socket.connect();
+
     const syncDevices = async () => {
       const devices = await navigator.mediaDevices.enumerateDevices();
       setAvailableDevices(devices.filter((device) => device.kind === "videoinput"));
@@ -173,11 +180,7 @@ export default function App() {
       .then((res) => {
         const items: DetectionLog[] = res.data.items || [];
         setLogs(items);
-        const seededAlerts = items
-          .map(alertFromPrediction)
-          .filter((x): x is AlertEvent => x !== null)
-          .slice(0, 20);
-        setAlerts(seededAlerts);
+        setAlerts([]);
       })
       .catch(console.error);
 
@@ -188,22 +191,21 @@ export default function App() {
       })
       .catch(console.error);
 
+    api.get("/api/notification-status").then((res) => setNotification(res.data)).catch(console.error);
+
     socket.on("alert", (event: AlertEvent) => {
       setAlerts((prev) => [event, ...prev].slice(0, 40));
     });
 
     socket.on("prediction", (event: DetectionLog) => {
       setLogs((prev) => [event, ...prev].slice(0, 200));
-      const fallbackAlert = alertFromPrediction(event);
-      if (fallbackAlert) {
-        setAlerts((prev) => [fallbackAlert, ...prev].slice(0, 40));
-      }
     });
 
     return () => {
       navigator.mediaDevices.removeEventListener("devicechange", syncDevices);
       socket.off("alert");
       socket.off("prediction");
+      socket.disconnect();
     };
   }, [user]);
 
@@ -283,6 +285,28 @@ export default function App() {
     }
   };
 
+  const sendTestNotification = async () => {
+    setNotificationResult("Sending test…");
+    try {
+      const res = await api.post("/api/test-notification");
+      setNotificationResult(res.data.telegram_sent ? "Test Telegram alert accepted." : res.data.delivery_detail || "Test could not be delivered.");
+    } catch {
+      setNotificationResult("Could not contact the notification service.");
+    }
+  };
+
+  const saveTelegramChat = async () => {
+    try {
+      const res = await api.put<UserProfile>("/api/auth/telegram", { telegram_chat_id: telegramDraft });
+      setUser(res.data);
+      setNotificationResult("Telegram chat ID updated. You can now send a test alert.");
+      const status = await api.get("/api/notification-status");
+      setNotification(status.data);
+    } catch (error: any) {
+      setNotificationResult(error?.response?.data?.detail || "Enter a valid Telegram chat ID.");
+    }
+  };
+
   if (booting) {
     return (
       <div className="grid min-h-screen place-items-center bg-bg px-4 text-ink">
@@ -293,31 +317,30 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-bg px-4 py-10 text-ink md:px-8">
-        <div className="mx-auto grid max-w-5xl gap-6 rounded-3xl bg-white p-6 ring-1 ring-black/10 md:grid-cols-2 md:p-10">
-          <section>
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-black/60">Secure Monitoring</p>
-            <h1 className="mt-3 text-4xl font-bold leading-tight">Theft Detection Control Center</h1>
-            <p className="mt-4 text-black/70">
-              Sign in to access live CCTV monitoring. Register camera names to track alerts by location.
-            </p>
-            <ul className="mt-6 space-y-2 text-sm text-black/80">
-              <li>Supports multi-camera monitoring from one dashboard</li>
-              <li>Camera-specific alerts and detection logs</li>
-              <li>Sensitivity controls for different sites</li>
-            </ul>
+      <div className="min-h-screen bg-uber px-4 py-5 text-ink md:px-8">
+        <nav className="mx-auto flex max-w-7xl items-center justify-end py-4"><span className="rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ring-black/10">CCTV intelligence</span></nav>
+        <div className="mx-auto grid max-w-7xl gap-8 py-10 lg:grid-cols-[1.2fr_.8fr] lg:py-20">
+          <section className="max-w-3xl">
+            <p className="mb-5 inline-flex rounded-full bg-lime px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider">Always aware. Never noisy.</p>
+            <h1 className="text-5xl font-black leading-[.95] tracking-[-.06em] md:text-7xl">Security that understands what happens next.</h1>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed text-black/65">Sentinel analyses live camera context—not isolated frames—to spot possible pickup-and-flee behavior while reducing false alarms from ordinary group activity.</p>
+            <div className="mt-10 grid gap-3 sm:grid-cols-3">
+              {[["01", "Context aware", "People, movement and scene history."], ["02", "Escalates clearly", "Dashboard, SMS and critical calls."], ["03", "Built for review", "Evidence and camera-specific history."]].map(([n, title, copy]) => <div key={n} className="rounded-2xl bg-white p-4 shadow-card"><p className="font-mono text-xs text-black/45">{n}</p><p className="mt-5 font-bold">{title}</p><p className="mt-1 text-sm text-black/55">{copy}</p></div>)}
+            </div>
+            <div className="mt-12 rounded-3xl bg-ink p-6 text-white"><p className="text-xl font-semibold">From activity to a verified phone alert.</p><ol className="mt-4 grid gap-2 text-sm text-white/70 md:grid-cols-2"><li>1. Your camera captures live activity.</li><li>2. The ML service analyses motion, people and context.</li><li>3. Defined suspicious conditions are evaluated over time.</li><li>4. The backend validates, records and processes the detection.</li><li>5. An alert is generated only after the configured persistence threshold.</li><li>6. Your registered phone receives SMS; critical cases also receive a call.</li></ol></div>
           </section>
-          <section className="rounded-2xl bg-black/[0.03] p-5 ring-1 ring-black/10">
+          <section className="self-start rounded-3xl bg-white p-6 shadow-card ring-1 ring-black/5 md:p-7">
+            <p className="text-lg font-bold">Start monitoring</p><p className="mt-1 text-sm text-black/55">Secure access to your cameras and alerts.</p>
             <div className="mb-4 flex rounded-xl bg-white p-1 ring-1 ring-black/10">
               <button
                 onClick={() => setAuthMode("login")}
-                className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${authMode === "login" ? "bg-ink text-white" : "text-black/70"}`}
+                className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${authMode === "login" ? "bg-ink text-white" : "text-black/70"}`}
               >
                 Login
               </button>
               <button
                 onClick={() => setAuthMode("register")}
-                className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${authMode === "register" ? "bg-ink text-white" : "text-black/70"}`}
+                className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold ${authMode === "register" ? "bg-ink text-white" : "text-black/70"}`}
               >
                 Register
               </button>
@@ -409,6 +432,17 @@ export default function App() {
                   />
                 </label>
                 <label className="block text-sm">
+                  <span className="mb-1 block font-medium">Alert Phone Number</span>
+                  <input
+                    type="tel"
+                    value={registerPhoneNumber}
+                    onChange={(e) => setRegisterPhoneNumber(e.target.value)}
+                    required
+                    placeholder="e.g., +919876543210"
+                    className="w-full rounded-lg border border-black/20 bg-white px-3 py-2"
+                  />
+                </label>
+                <label className="block text-sm">
                   <span className="mb-1 block font-medium">Number of Cameras</span>
                   <input
                     type="number"
@@ -450,25 +484,26 @@ export default function App() {
             {authError && <p className="mt-3 text-sm text-danger">{authError}</p>}
           </section>
         </div>
+        <footer className="mx-auto max-w-7xl border-t border-black/10 py-6 text-sm text-black/50">Sentinel security monitoring · Real-time awareness with human review in mind.</footer>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-bg px-4 py-6 text-ink md:px-8">
+    <div className="min-h-screen bg-uber px-4 py-5 text-ink md:px-8">
       <div className="mx-auto max-w-[96rem]">
-        <header className="mb-6 rounded-2xl bg-[radial-gradient(circle_at_top_left,_#fcd34d,_#f2efe8_65%)] p-6 ring-1 ring-black/10">
+        <header className="mb-6 rounded-3xl bg-ink p-6 text-white shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold">Theft Detection Dashboard</h1>
-              <p className="mt-2 font-mono text-sm text-black/70">Live multi-camera monitoring with ML inference and realtime alerts</p>
-              <p className="mt-1 text-sm text-black/75">
+              <p className="font-mono text-xs uppercase tracking-widest text-lime">Live security operations</p><h1 className="mt-2 text-3xl font-black tracking-tight">Good to see you, {user.name.split(" ")[0]}.</h1>
+              <p className="mt-2 font-mono text-sm text-white/60">Live multi-camera monitoring with contextual ML inference</p>
+              <p className="mt-1 text-sm text-white/75">
                 {user.name} | {user.install_location} | {user.camera_count} cameras
               </p>
             </div>
             <div className="flex items-end gap-3">
-              <div className="rounded-xl bg-white/80 p-3 ring-1 ring-black/10">
-                <label className="font-mono text-xs uppercase text-black/60" htmlFor="sensitivity-select">
+              <div className="rounded-xl bg-white/10 p-3 ring-1 ring-white/15">
+                <label className="font-mono text-xs uppercase text-white/60" htmlFor="sensitivity-select">
                   Alert Sensitivity
                 </label>
                 <select
@@ -482,9 +517,10 @@ export default function App() {
                   <option value="high">High</option>
                 </select>
               </div>
+              <div className="hidden rounded-xl bg-white/10 p-3 text-xs lg:block"><p className="font-semibold">Telegram alerts</p><p className={notification?.ready ? "mt-1 text-lime" : "mt-1 text-amber-200"}>{notification?.reason || "Checking…"}</p>{notification?.missing?.length ? <ul className="mt-1 max-w-56 list-disc pl-4 text-[10px] leading-relaxed text-amber-100">{notification.missing.map((item) => <li key={item}>{item}</li>)}</ul> : null}<div className="mt-2 flex gap-1"><input aria-label="Telegram chat ID" value={telegramDraft || user.telegram_chat_id} onChange={(e) => setTelegramDraft(e.target.value)} placeholder="Telegram chat ID" className="min-w-0 rounded bg-white px-2 py-1 text-black"/><button onClick={saveTelegramChat} className="rounded bg-lime px-2 font-bold text-black">Save</button></div><button onClick={sendTestNotification} className="mt-2 underline underline-offset-4">Send test Telegram alert</button>{notificationResult && <p className="mt-1 max-w-56 text-white/60">{notificationResult}</p>}</div>
               <button
                 onClick={logout}
-                className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white"
+                className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-black"
                 type="button"
               >
                 Logout

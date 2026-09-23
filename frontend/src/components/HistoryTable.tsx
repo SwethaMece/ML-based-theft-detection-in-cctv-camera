@@ -21,8 +21,8 @@ function formatLocalDateTime(value: string): string {
 
 export function HistoryTable({ rows }: Props) {
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-      <p className="font-mono text-xs uppercase text-black/50">History</p>
+    <div className="rounded-3xl bg-white p-5 shadow-card ring-1 ring-black/5">
+      <p className="font-mono text-xs uppercase text-black/50">Activity history</p>
       <div className="mt-3 overflow-auto">
         <table className="min-w-full text-sm">
           <thead>
@@ -31,6 +31,7 @@ export function HistoryTable({ rows }: Props) {
               <th className="py-2 pr-4">Camera</th>
               <th className="py-2 pr-4">Label</th>
               <th className="py-2 pr-4">Confidence</th>
+              <th className="py-2 pr-4">Context</th>
             </tr>
           </thead>
           <tbody>
@@ -40,6 +41,7 @@ export function HistoryTable({ rows }: Props) {
                 <td className="py-2 pr-4">{row.camera_name}</td>
                 <td className="py-2 pr-4 uppercase">{row.label}</td>
                 <td className="py-2 pr-4">{Math.round(row.confidence * 100)}%</td>
+                <td className="py-2 pr-4 text-xs text-black/60">{row.behavior || "—"}</td>
               </tr>
             ))}
           </tbody>

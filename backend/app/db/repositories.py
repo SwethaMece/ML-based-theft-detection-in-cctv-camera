@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from typing import Any
 
@@ -23,7 +23,14 @@ class DetectionLogRepository:
     async def create(self, payload: dict[str, Any]) -> dict[str, Any]:
         db = get_db()
         doc = dict(payload)
-        doc["created_at"] = datetime.now().astimezone()
+        created_at = doc.get("created_at")
+        if isinstance(created_at, str):
+            try:
+                doc["created_at"] = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+            except ValueError:
+                doc["created_at"] = datetime.now(timezone.utc)
+        elif not isinstance(created_at, datetime):
+            doc["created_at"] = datetime.now(timezone.utc)
         result = await db[self.collection_name].insert_one(doc)
         doc["_id"] = result.inserted_id
         return self._serialize(doc)
@@ -56,7 +63,7 @@ class UserRepository:
     async def create(self, payload: dict[str, Any]) -> dict[str, Any]:
         db = get_db()
         doc = dict(payload)
-        doc["created_at"] = datetime.now().astimezone()
+        doc["created_at"] = datetime.now(timezone.utc)
         result = await db[self.collection_name].insert_one(doc)
         doc["_id"] = result.inserted_id
         return self._serialize(doc)
@@ -79,3 +86,13 @@ class UserRepository:
         if not ObjectId.is_valid(user_id):
             return
         await db[self.collection_name].update_one({"_id": ObjectId(user_id)}, {"$set": {"password_hash": password_hash}})
+
+    async def update_phone_number(self, user_id: str, phone_number: str) -> None:
+        if not ObjectId.is_valid(user_id):
+            return
+        await get_db()[self.collection_name].update_one({"_id": ObjectId(user_id)}, {"$set": {"phone_number": phone_number}})
+
+    async def update_telegram_chat_id(self, user_id: str, telegram_chat_id: str) -> None:
+        if not ObjectId.is_valid(user_id):
+            return
+        await get_db()[self.collection_name].update_one({"_id": ObjectId(user_id)}, {"$set": {"telegram_chat_id": telegram_chat_id}})

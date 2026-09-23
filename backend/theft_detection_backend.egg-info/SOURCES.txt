@@ -15,6 +15,7 @@ app/db/mongo.py
 app/db/repositories.py
 app/services/__init__.py
 app/services/alert_service.py
+app/services/detection_service.py
 app/services/ml_client.py
 app/services/sensitivity_service.py
 app/services/socket_service.py

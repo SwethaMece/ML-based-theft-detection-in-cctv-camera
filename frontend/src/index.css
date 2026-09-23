@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  color: #1c1b1a;
-  background: #f2efe8;
+  color: #111;
+  background: #f7f7f5;
 }
 
 * {
@@ -15,3 +15,8 @@ body {
   margin: 0;
   font-family: "Space Grotesk", system-ui, sans-serif;
 }
+
+button, input, select { font: inherit; }
+button { transition: transform .16s ease, opacity .16s ease; }
+button:hover { transform: translateY(-1px); }
+button:disabled:hover { transform: none; }

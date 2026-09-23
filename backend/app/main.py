@@ -1,11 +1,11 @@
-﻿from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import socketio
 
 from app.api.auth_routes import router as auth_router
-from app.api.routes import router as detection_router
+from app.api.routes import ml_client, router as detection_router
 from app.core.config import get_settings
 from app.db.mongo import close_mongo_connection, connect_to_mongo
 from app.services.socket_service import sio
@@ -14,7 +14,9 @@ from app.services.socket_service import sio
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await connect_to_mongo()
+    await ml_client.startup()
     yield
+    await ml_client.shutdown()
     await close_mongo_connection()
 
 
