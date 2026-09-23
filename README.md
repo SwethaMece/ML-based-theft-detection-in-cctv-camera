@@ -3,7 +3,7 @@
 Monorepo with:
 - `frontend`: React + Tailwind dashboard (live camera, predictions, alerts, history)
 - `backend`: FastAPI API gateway + Socket.IO + MongoDB logging + alert triggers
-- `ml_service`: FastAPI ML inference service (dummy CNN+LSTM-style pipeline placeholder)
+- `ml_service`: FastAPI contextual activity inference service (per-camera temporal analysis)
 
 ## Security Update
 - JWT login/register is enabled.
@@ -13,6 +13,8 @@ Monorepo with:
   - CCTV camera type
   - Number of cameras and camera names
 - Multi-camera monitoring is enabled with camera-specific alerts/logs.
+- Activity is assessed over time with crowd-aware context; a single moving frame is not treated as theft.
+- A registered phone can receive an SMS and automated call for critical activity that persists for the configured duration (10 minutes by default, when Twilio is configured).
 
 ## Python Version
 Project targets **Python 3.14**.
@@ -32,9 +34,9 @@ Project targets **Python 3.14**.
 cd "C:\Users\Swetha\Desktop\theft detection\ml_service"
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e .
+python -m pip install -e .
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
 ### Terminal 2: Backend
@@ -42,9 +44,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 cd "C:\Users\Swetha\Desktop\theft detection\backend"
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e .
+python -m pip install -e .
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 ### Terminal 3: Frontend
@@ -64,4 +66,6 @@ npm run dev
 
 ## Notes
 - If `py -3.14` is unavailable, run `py -0p` to see installed Python versions.
+- If you are switching from one service to another in the same terminal, run `deactivate` first so you do not reuse the previous service's virtual environment by accident.
+- On machines where App Control blocks `uvicorn.exe`, use `python -m uvicorn ...` as shown above.
 - Keep all 3 terminals running together for end-to-end output.
